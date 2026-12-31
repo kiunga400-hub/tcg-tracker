@@ -198,6 +198,35 @@ def newest_ok_run_age_hours() -> dict[str, float | None]:
     return {slug: (float(age) if age is not None else None) for slug, age in rows}
 
 
+def latest_run_status(store: str) -> tuple[str, str | None] | None:
+    import psycopg
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        row = conn.execute(
+            """SELECT r.status, r.notes FROM scrape_runs r
+               JOIN stores s ON s.id = r.store_id
+               WHERE s.slug = %s ORDER BY r.id DESC LIMIT 1""", (store,)).fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def job_check_run(store: str) -> int:
+    try:
+        ensure_postgres()
+        latest = latest_run_status(store)
+    except Exception as e:
+        log.error("check-run could not read the database: %s", e)
+        return 2
+    if latest is None:
+        log.error("store %s: no scrape runs found", store)
+        return 1
+    status, notes = latest
+    if status != "ok":
+        log.error("store %s: latest run ended with status=%s%s", store, status, f" ({notes})" if notes else "")
+        return 1
+    log.info("store %s: latest run is ok", store)
+    return 0
+
+
 def job_check_freshness() -> int:
     limit = float(os.environ.get("FRESHNESS_MAX_HOURS", "26"))
     try:
@@ -213,7 +242,7 @@ def job_check_freshness() -> int:
     if stale:
         detail = ", ".join(f"{s} ({'never' if a is None else f'{a:.0f} h ago'})" for s, a in stale.items())
         alert(f"tcg-tracker CRITICAL: no good crawl in the last {limit:.0f} h for: {detail}. "
-              "Is the scheduled task running and the PC on?")
+              "Check GitHub Actions / scheduled runs.")
         return 1
     return 0
 
@@ -224,6 +253,8 @@ def main(argv=None) -> int:
     c = sub.add_parser("crawl")
     c.add_argument("--no-crawl", action="store_true", help="only start the database, migrate and back up")
     sub.add_parser("check-freshness")
+    cr = sub.add_parser("check-run")
+    cr.add_argument("--store", required=True, help="store slug to verify latest run status for")
     t = sub.add_parser("test-alert")
     t.add_argument("--store", help="send through this store's own webhook, e.g. 401games")
     args = ap.parse_args(argv)
@@ -234,6 +265,8 @@ def main(argv=None) -> int:
         code = job_crawl(args.no_crawl)
     elif args.job == "check-freshness":
         code = job_check_freshness()
+    elif args.job == "check-run":
+        code = job_check_run(args.store)
     else:
         who = f" for {args.store}" if args.store else ""
         alert(f"tcg-tracker test alert{who}: if you can read this, alerts work.", store=args.store)
