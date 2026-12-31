@@ -22,6 +22,8 @@ export function CardOffers({ card, history }: { card: CardDetail; history: Histo
   const chartCondition = conditions.includes(condition) ? condition : (conditions[0] ?? null);
 
   const asOf = Math.max(...card.offers.map((o) => new Date(o.last_seen).getTime()));
+  // every Fusion listing, all editions, in the card's edition order
+  const fusionAll = card.editions.flatMap((e) => card.offers.filter((o) => o.store === "fusion" && o.edition === e));
   // cheapest in-stock offer per condition gets the badge
   const cheapest = new Map<string | null, number>();
   for (const o of offers) {
@@ -103,6 +105,52 @@ export function CardOffers({ card, history }: { card: CardDetail; history: Histo
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {fusionAll.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-sm font-semibold">All Fusion Gaming listings</h3>
+          <p className="text-xs text-muted-foreground">
+            Fusion lists every edition on one page, and the price that page shows on load can belong to another edition.
+            These are our prices for each edition and condition, from the last crawl.
+          </p>
+          <div className="overflow-hidden rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Edition</th>
+                  <th className="px-3 py-2 font-medium">Condition</th>
+                  <th className="px-3 py-2 text-right font-medium">Price</th>
+                  <th className="w-0 px-3 py-2">
+                    <span className="sr-only">Link</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {fusionAll.map((o, i) => (
+                  <tr key={i} className={cn("border-t", !o.in_stock && "text-muted-foreground")}>
+                    <td className="px-3 py-2.5">{editionLabel(o.edition)}</td>
+                    <td className="px-3 py-2.5">{CONDITION_NAMES[o.condition ?? ""] ?? o.condition ?? "Unknown"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {o.in_stock ? <span className="font-semibold">{cad(o.price)}</span> : <span>Sold out</span>}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <a
+                        href={o.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`View ${o.edition ?? ""} ${o.condition ?? ""} at Fusion Gaming`}
+                        className="inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap hover:bg-muted"
+                      >
+                        Visit <ExternalLink className="size-3" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
