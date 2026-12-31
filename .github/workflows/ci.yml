@@ -32,9 +32,9 @@ jobs:
       TEST_DATABASE_URL: postgresql://tcg:tcg@localhost:5432/tcg_test
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip

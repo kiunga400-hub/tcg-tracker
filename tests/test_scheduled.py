@@ -46,6 +46,16 @@ def test_freshness_alerts_on_stale_and_never_crawled_stores(monkeypatch):
     assert "trinity (30 h ago)" in sent[0] and "other (never)" in sent[0] and "paused" not in sent[0]
 
 
+def test_check_run_exits_nonzero_on_failed_or_suspect(monkeypatch):
+    monkeypatch.setattr(scheduled, "ensure_postgres", lambda: None)
+    monkeypatch.setattr(scheduled, "latest_run_status", lambda s: ("ok", None))
+    assert scheduled.job_check_run("hobbiesville") == 0
+    monkeypatch.setattr(scheduled, "latest_run_status", lambda s: ("failed", "429"))
+    assert scheduled.job_check_run("hobbiesville") == 1
+    monkeypatch.setattr(scheduled, "latest_run_status", lambda s: None)
+    assert scheduled.job_check_run("hobbiesville") == 1
+
+
 def test_spiders_run_at_the_same_time(monkeypatch, tmp_path):
     events = []
 

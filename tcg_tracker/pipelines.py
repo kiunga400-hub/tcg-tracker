@@ -123,12 +123,14 @@ class PostgresPipeline:
             return
         error = self.db_error or spider.verdict(reason)
         field_stats = self.field_stats.as_dict()
+        min_ratio = 0.0 if self.crawler.settings.getbool("ALLOW_ITEM_DROP", False) else db.MIN_RATIO
         try:
             conn = self._live_conn()
             with conn.transaction():
                 status, notes = db.finish_run(conn, self.store_id, self.run_id, self.saved,
                                               self.with_problems, error=error, field_stats=field_stats,
-                                              misses_to_confirm=getattr(spider, "misses_to_confirm", 1))
+                                              misses_to_confirm=getattr(spider, "misses_to_confirm", 1),
+                                              min_ratio=min_ratio)
         finally:
             self.conn.close()
         self.stats.set_value("tcg/run_status", status)

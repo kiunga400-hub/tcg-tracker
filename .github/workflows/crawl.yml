@@ -11,6 +11,10 @@ on:
       spiders:
         description: 'Stores to crawl, as a JSON list (e.g. ["hobbiesville"])'
         default: '["trinity", "401games", "hobbiesville"]'
+      allow_item_drop:
+        description: 'Allow >10% item drop on this run (one-time baseline reset)'
+        type: boolean
+        default: false
 
 # never two crawls of the same store at once (a manual run waits for a scheduled one, and the other way round)
 concurrency:
@@ -33,8 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -44,20 +48,23 @@ jobs:
   crawl:
     needs: migrate
     runs-on: ubuntu-latest
-    # 401 takes ~30-50 min; Hobbiesville stops itself after 100 min of Shopify 429s (CLOSESPIDER_TIMEOUT)
+    # 401 takes ~30-55 min; Trinity ~1 min; Hobbiesville (StorePass) <1 min
     timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         spider: ${{ fromJSON(github.event.inputs.spiders || '["trinity", "401games", "hobbiesville"]') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
       - name: Crawl ${{ matrix.spider }}
+        id: crawl
+        env:
+          ALLOW_ITEM_DROP: ${{ inputs.allow_item_drop == true && '1' || '0' }}
         # run quality (counts, problems, HTTP errors) is checked and alerted by the in-crawl monitor
         run: scrapy crawl ${{ matrix.spider }}
       - name: Alert if the crawl process itself failed
@@ -67,3 +74,6 @@ jobs:
           scheduled.alert('tcg-tracker CRITICAL: cloud crawl of ${{ matrix.spider }} failed or timed out:
           ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
           store='${{ matrix.spider }}')"
+      - name: Verify run succeeded
+        # fail the job visibly when a run recorded failed/suspect, after the crash-alert step so Discord isn't pinged twice
+        run: python scripts/scheduled.py check-run --store ${{ matrix.spider }}

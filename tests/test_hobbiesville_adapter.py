@@ -88,3 +88,29 @@ def test_card_keys_line_up_with_401(products):
     matched = {k.split("|")[0] for k in hv & g401}
     # misses are mostly a different printing of the same number (Starlight vs Ultra Rare), not a naming difference
     assert len(matched) / len(numbers) > 0.9
+
+
+def test_parses_storepass_item_with_quantities_and_skips_placeholder_image():
+    sp = {
+        "id": "GU2aoqdS3l",
+        "productId": 7580643623050,
+        "name": "Zoroa The Magistus Of Flame Geim En002 Ultra Rare 1st Edition",
+        "display_name": "Zoroa, the Magistus of Flame (GEIM-EN002) Ultra Rare  1st Edition",
+        "url": "https://www.hobbiesville.com/products/zoroa-geim-en002",
+        "image_url": "https://cdn.shopify.com/s/files/1/0261/9795/0486/files/228627.jpg",
+        "productType": "Single",
+        "tags": ["Number:GEIM-EN002", "Rarity:Ultra Rare", "Printing:1st Edition", "Set:Genesis Impact"],
+        "variant_info": [
+            {"id": 101, "sku": "YGO-GEIM-1", "option1": "NM", "price": 4.25, "inventory_quantity": 2},
+            {"id": 102, "sku": "YGO-GEIM-2", "option1": "LP", "price": 3.61, "inventory_quantity": 0},
+        ],
+    }
+    r = parse_item(sp)
+    assert r.product_id == 7580643623050 and r.url_name == "zoroa-geim-en002"
+    assert r.card_key == "GEIM-EN002|ultra-rare|base" and not r.problems
+    assert r.name == "Zoroa, the Magistus of Flame" and r.set_name == "Genesis Impact"
+    assert [(v.condition, v.quantity, v.in_stock) for v in r.variants] == [("NM", 2, True), ("LP", 0, False)]
+    assert r.image_url == "https://cdn.shopify.com/s/files/1/0261/9795/0486/files/228627.jpg"
+
+    sp_placeholder = sp | {"image_url": "https://store.storepass.co/imgs/placeholder-img.jpg"}
+    assert parse_item(sp_placeholder).image_url is None
