@@ -93,7 +93,8 @@ def card(conn, card_key: str) -> dict | None:
         offers = cur.execute(
             f"""SELECT s.slug AS store, s.name AS store_name, v.edition, v.condition, v.price::float AS price,
                       v.quantity, v.in_stock AND l.in_stock AS in_stock,
-                      s.base_url || '/products/' || l.url_name AS url, v.last_seen
+                      s.base_url || '/products/' || l.url_name || '?variant=' || v.source_variant_id AS url,
+                      v.last_seen
                FROM variants v JOIN listings l ON l.id = v.listing_id JOIN stores s ON s.id = l.store_id
                WHERE l.card_key = %(k)s AND {_LIVE_STORE}
                ORDER BY coalesce(array_position(%(eds)s, v.edition), 9),
