@@ -165,6 +165,26 @@ def test_image_hosts_are_restricted_and_resized():
     assert images.allowed("https://cdn.shopify.com/s/files/x.jpg")
     assert not images.allowed("https://evil.example.com/x.jpg") and not images.allowed("http://cdn.shopify.com/x")
     assert images.sized("https://cdn.shopify.com/x.jpg?v=1") == "https://cdn.shopify.com/x.jpg?v=1&width=480"
+    # Fusion's BinderPOS / TCGplayer image hosts (seen in the live data) are allowed and not resized
+    binder = "https://images.binderpos.com/uploads/abc123.jpg"
+    tcg = "https://product-images.tcgplayer.com/fit-in/437x437/123.jpg"
+    assert images.allowed(binder) and images.allowed(tcg)
+    assert images.sized(binder) == binder and images.sized(tcg) == tcg
+    assert not images.allowed("https://images.binderpos.com.evil.example/x.jpg")
+
+
+def test_binderpos_placeholder_is_never_fetched(monkeypatch, tmp_path):
+    from api import images
+
+    monkeypatch.setenv("IMAGE_CACHE_DIR", str(tmp_path))
+    placeholder = "https://images.binderpos.com/ygo_placeholder.png"
+    assert images.is_placeholder(placeholder)
+    assert not images.is_placeholder("https://images.binderpos.com/uploads/ygo_placeholder2.png")
+
+    def must_not_fetch(url, ua):
+        raise AssertionError(f"fetched {url}")
+
+    assert images.get("25LP-EN006|emblazoned-ultra-rare|base", placeholder, "ua", fetch=must_not_fetch) is None
 
 
 def test_stores_without_a_recent_good_crawl_are_hidden(client):

@@ -1,7 +1,9 @@
 """Card images: downloaded once from the store's CDN on first request, then served from our own cache.
 
-Only Shopify's CDN is fetched (the URLs come from store data, but never fetch arbitrary hosts), at a modest width,
-with our User-Agent, a timeout and a size cap. Files are named by a hash of the card_key ("|" isn't valid on Windows).
+Only the image CDNs of the stores we crawl are fetched (the URLs come from store data, but never fetch arbitrary hosts),
+with our User-Agent, a timeout and a size cap. Shopify's CDN gets a modest width; the others are served as they are.
+BinderPOS's generic "ygo_placeholder.png" (no real card image) is never fetched: that card gets no image.
+Files are named by a hash of the card_key ("|" isn't valid on Windows).
 """
 from __future__ import annotations
 
@@ -11,7 +13,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ALLOWED_HOSTS = {"cdn.shopify.com"}
+ALLOWED_HOSTS = {
+    "cdn.shopify.com",                # Trinity, 401 Games, Hobbiesville, Fusion (some)
+    "images.binderpos.com",           # Fusion Gaming (BinderPOS)
+    "product-images.tcgplayer.com",   # Fusion Gaming (TCGplayer images via BinderPOS)
+}
+SIZED_HOSTS = {"cdn.shopify.com"}  # only Shopify's CDN understands ?width=
+PLACEHOLDER_FILES = {"ygo_placeholder.png"}
 MAX_BYTES = 5_000_000
 WIDTH = 480  # enough for a card page; Shopify resizes on its side
 
@@ -27,8 +35,10 @@ def cache_path(card_key: str) -> Path:
 
 
 def sized(url: str) -> str:
-    """Ask Shopify's CDN for a smaller copy (?width=480), keeping any existing query."""
+    """Ask Shopify's CDN for a smaller copy (?width=480), keeping any existing query. Other hosts: unchanged."""
     parts = urllib.parse.urlsplit(url)
+    if parts.hostname not in SIZED_HOSTS:
+        return url
     query = urllib.parse.parse_qsl(parts.query) + [("width", str(WIDTH))]
     return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
 
@@ -36,6 +46,10 @@ def sized(url: str) -> str:
 def allowed(url: str) -> bool:
     parts = urllib.parse.urlsplit(url)
     return parts.scheme == "https" and parts.hostname in ALLOWED_HOSTS
+
+
+def is_placeholder(url: str) -> bool:
+    return urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1] in PLACEHOLDER_FILES
 
 
 def download(url: str, user_agent: str) -> tuple[bytes, str]:
@@ -58,7 +72,7 @@ def get(card_key: str, url: str | None, user_agent: str, fetch=None) -> tuple[Pa
     meta = path.with_suffix(".type")
     if path.exists() and meta.exists():
         return path, meta.read_text()
-    if not url:
+    if not url or is_placeholder(url):
         return None
     try:
         data, ctype = fetch(url, user_agent)
