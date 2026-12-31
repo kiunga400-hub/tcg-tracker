@@ -130,13 +130,14 @@ def save_item(conn, store_id, run_id, rec, raw):
 
 
 def finish_run(conn, store_id, run_id, items_seen, items_with_problems, error=None, field_stats=None,
-               misses_to_confirm=1):
+               misses_to_confirm=1, min_ratio=MIN_RATIO):
     """Close the run. Only a trustworthy run is allowed to mark missing cards out of stock.
 
     error: set by the caller when the crawl itself was incomplete (paging stopped, count mismatch, DB error).
     field_stats: NULL share per parsed field (monitoring.FieldStats), stored for comparison with later runs.
     misses_to_confirm: complete runs in a row that must miss a listing before it counts as out of stock
     (1 = at once; 401 Games uses 2 because its search index drifts).
+    min_ratio: minimum items_seen / previous_ok_items_seen ratio before marking a run 'suspect' (0 disables it).
     Every variant marked out of stock gets a price_history row with source='missing'.
     """
     prev = conn.execute(
@@ -147,7 +148,7 @@ def finish_run(conn, store_id, run_id, items_seen, items_with_problems, error=No
         status, notes = "failed", error
     elif items_seen == 0:
         status, notes = "failed", "no items returned"
-    elif prev and items_seen < MIN_RATIO * prev[0]:
+    elif prev and min_ratio > 0 and items_seen < min_ratio * prev[0]:
         status, notes = "suspect", f"{items_seen} items vs {prev[0]} last good run"
     listings_out = variants_out = 0
     if status == "ok":

@@ -151,6 +151,18 @@ def test_suspect_run_marks_nothing_out_and_writes_no_missing_rows(conn, store):
     assert conn.execute("SELECT count(*) FROM price_history WHERE source='missing'").fetchone() == (0,)
 
 
+def test_min_ratio_zero_allows_intentional_baseline_drop(conn, store):
+    many = [raw(n, [(n * 10, 1, 1.0)], title=f"Card [AAAA-EN{n:03d}] Rare") for n in range(1, 21)]
+    crawl(conn, store, many)
+    run = db.start_run(conn, store)
+    with conn.transaction():
+        db.save_items(conn, store, run, [(parse_item(r), r) for r in many[:5]])
+    with conn.transaction():
+        status, _ = db.finish_run(conn, store, run, 5, 0, min_ratio=0.0)
+    assert status == "ok"
+    assert conn.execute("SELECT count(*) FROM listings WHERE NOT in_stock").fetchone() == (15,)
+
+
 def test_failed_run_marks_nothing_out(conn, store):
     crawl(conn, store, [raw(1, [(10, 3, 0.6)]), raw(2, [(20, 1, 1.0)], title="X [AAAA-EN002] Rare")])
     run = db.start_run(conn, store)

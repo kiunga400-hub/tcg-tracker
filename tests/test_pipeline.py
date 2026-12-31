@@ -34,9 +34,11 @@ def calls(monkeypatch):
     monkeypatch.setattr(pl.db, "save_items",
                         lambda conn, store_id, run_id, pairs: rec.saved.extend(r.product_id for r, _ in pairs))
 
-    def finish(conn, store_id, run_id, seen, problems, error=None, field_stats=None, misses_to_confirm=1):
+    def finish(conn, store_id, run_id, seen, problems, error=None, field_stats=None, misses_to_confirm=1,
+               min_ratio=pl.db.MIN_RATIO):
         rec.finished = (seen, problems, error)
         rec.field_stats = field_stats
+        rec.min_ratio = min_ratio
         return ("failed" if error else "ok"), error
 
     monkeypatch.setattr(pl.db, "finish_run", finish)
@@ -139,3 +141,15 @@ def test_a_dropped_connection_is_reopened_before_closing_the_run(calls, monkeypa
     spider.total, spider.seen_ids = 0, set()
     p.spider_closed(spider, "finished")
     assert len(opened) == 2 and calls.finished is not None and opened[1].closed
+
+
+def test_allow_item_drop_passes_zero_min_ratio(calls):
+    crawler = get_crawler(TrinitySpider, {"DATABASE_URL": "postgresql://fake", "DB_BATCH_SIZE": 2,
+                                          "CONTACT_EMAIL": "t@example.com", "TRINITY_COUNT_TOLERANCE": 0.005,
+                                          "ALLOW_ITEM_DROP": True})
+    crawler.spider = TrinitySpider.from_crawler(crawler)
+    p = pl.PostgresPipeline.from_crawler(crawler)
+    p.open_spider()
+    crawler.spider.total, crawler.spider.seen_ids = 0, set()
+    p.spider_closed(crawler.spider, "finished")
+    assert calls.min_ratio == 0.0

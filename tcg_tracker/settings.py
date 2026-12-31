@@ -33,6 +33,8 @@ ITEM_PIPELINES = {
 }
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 DB_BATCH_SIZE = 500
+# Opt-in baseline reset: skip the 90% item-count drop guard in db.finish_run when a store legitimately shrinks.
+ALLOW_ITEM_DROP = os.environ.get("ALLOW_ITEM_DROP", "0") == "1"
 
 # Trinity Hobby (Hotyon "Ultimate Search & Filter"). The API key is discovered from the collection page every run;
 # this public frontend key is only a last-resort fallback and using it logs a loud warning.
@@ -74,9 +76,11 @@ GAMES401_MAX_PASSES = 2            # a crawl that ends short pages through once 
 FUSION_MAX_PAGES = 100            # 56 pages of 250 on 2026-10-26
 FUSION_COUNT_TOLERANCE = 0.01     # products_count includes ~0.3% the feed doesn't list
 
-# Hobbiesville (Shopify products.json, same crawl as Fusion)
-HOBBIESVILLE_MAX_PAGES = 60        # 17 pages of 250 on 2026-10-26
-HOBBIESVILLE_COUNT_TOLERANCE = 0.01  # products_count 4,239 vs 4,233 listed (0.14%)
+# Hobbiesville (StorePass search API; off-domain, avoids Shopify 429s)
+HOBBIESVILLE_STOREPASS_CONFIG = {"store_id": "cGCfZUZiX0", "collection_id": "281097830422",
+                                 "location_id": "35200073750"}
+HOBBIESVILLE_MAX_PAGES = 60          # 7 pages of 250 on 2026-12-31
+HOBBIESVILLE_COUNT_TOLERANCE = 0.01  # 1% drift allowance (0% diff on 2026-12-31 StorePass crawl)
 
 TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
 FEED_EXPORT_ENCODING = "utf-8"
