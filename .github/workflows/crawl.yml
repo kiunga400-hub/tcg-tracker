@@ -10,7 +10,7 @@ on:
     inputs:
       spiders:
         description: 'Stores to crawl, as a JSON list (e.g. ["hobbiesville"])'
-        default: '["trinity", "401games", "hobbiesville"]'
+        default: '["trinity", "401games", "hobbiesville", "fusion"]'
       allow_item_drop:
         description: 'Allow >10% item drop on this run (one-time baseline reset)'
         type: boolean
@@ -30,6 +30,7 @@ env:
   ALERT_DISCORD_WEBHOOK_URL: ${{ secrets.ALERT_DISCORD_WEBHOOK_URL }}
   ALERT_DISCORD_WEBHOOK_URL_401GAMES: ${{ secrets.ALERT_DISCORD_WEBHOOK_URL_401GAMES }}
   ALERT_DISCORD_WEBHOOK_URL_HOBBIESVILLE: ${{ secrets.ALERT_DISCORD_WEBHOOK_URL_HOBBIESVILLE }}
+  ALERT_DISCORD_WEBHOOK_URL_FUSION: ${{ secrets.ALERT_DISCORD_WEBHOOK_URL_FUSION }}
 
 jobs:
   migrate:
@@ -48,12 +49,12 @@ jobs:
   crawl:
     needs: migrate
     runs-on: ubuntu-latest
-    # 401 takes ~30-55 min; Trinity ~1 min; Hobbiesville (StorePass) <1 min
+    # 401 takes ~30-55 min; Trinity ~1 min; Hobbiesville (StorePass) <1 min; Fusion (BinderPOS) ~1.5 min
     timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        spider: ${{ fromJSON(github.event.inputs.spiders || '["trinity", "401games", "hobbiesville"]') }}
+        spider: ${{ fromJSON(github.event.inputs.spiders || '["trinity", "401games", "hobbiesville", "fusion"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

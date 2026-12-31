@@ -82,3 +82,31 @@ def test_card_keys_line_up_with_the_other_stores(fusion, real_crawl):
     kfus = {r.card_key for r in map(parse_item, fusion) if r.card_key}
     ktrin = {r.card_key for r in map(parse_trinity, real_crawl) if r.card_key}
     assert (len(kfus), len(kfus & ktrin), len(kfus & k401), len(kfus & ktrin & k401)) == (13825, 4166, 11456, 3723)
+
+
+def test_parses_binderpos_item_with_set_name_and_quantities():
+    bp = {
+        "id": 278888228,
+        "shopifyId": 7665539350606,
+        "title": '"A Case for K9" [JUSH-EN040] Super Rare',
+        "handle": "a-case-for-k9-jush-en040-super-rare",
+        "productType": "Yugioh Single",
+        "setName": "Justice Hunters",
+        "tags": "1st Edition, Continuous Spell, Justice Hunters, Spell, Super Rare",
+        "img": "https://images.binderpos.com/645258.jpg",
+        "variants": [
+            {"id": 1, "shopifyId": 42728242479182, "title": "Near Mint 1st Edition",
+             "option1": "Near Mint 1st Edition", "sku": "JUSH-EN040-EN-1E-1", "price": 1.0, "quantity": 3},
+            {"id": 2, "shopifyId": 42728242511950, "title": "Lightly Played 1st Edition",
+             "option1": "Lightly Played 1st Edition", "sku": "JUSH-EN040-EN-1E-2", "price": 0.95, "quantity": 0},
+        ],
+    }
+    r = parse_item(bp)
+    assert r.product_id == 7665539350606 and r.url_name == "a-case-for-k9-jush-en040-super-rare"
+    assert r.card_key == "JUSH-EN040|super-rare|base" and r.set_name == "Justice Hunters" and not r.problems
+    assert [(v.variant_id, v.condition, v.edition, v.quantity, v.in_stock) for v in r.variants] == [
+        (42728242479182, "NM", "1st Edition", 3, True),
+        (42728242511950, "LP", "1st Edition", 0, False),
+    ]
+    assert r.image_url == "https://images.binderpos.com/645258.jpg"
+    assert parse_item(bp | {"img": "https://storage.googleapis.com/binderpos-libraries/NoPicAvailable.png"}).image_url is None

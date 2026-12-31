@@ -57,18 +57,14 @@ class SavedSiteMiddleware:
             return HtmlResponse(request.url, body=self.page401, encoding="utf-8", request=request)
         if u.netloc == "api.fastsimon.com" and u.path == "/categories_navigation":
             return self._fastsimon(request, parse_qs(u.query))
-        if u.netloc == "fusiongamingonline.com" and u.path == "/collections/yugioh-singles.json":
-            # the real collection counts 38 more products than the feed lists
-            body = {"collection": {"id": 278907387982, "products_count": len(self.fusion) + 38}}
-            return TextResponse(request.url, body=json.dumps(body).encode(), encoding="utf-8", request=request)
-        if u.netloc == "fusiongamingonline.com" and u.path == "/collections/yugioh-singles/products.json":
-            q = parse_qs(u.query)
-            size, page = int(q["limit"][0]), int(q["page"][0])
-            products = self.fusion[(page - 1) * size: page * size]
-            if self.scenario == "truncated" and page >= 5:
+        if u.netloc == "portal.binderpos.com" and u.path == "/external/shopify/products/forStore":
+            q = json.loads(request.body)
+            limit, offset = int(q["limit"]), int(q["offset"])
+            products = self.fusion[offset: offset + limit]
+            if self.scenario == "truncated" and offset >= 2000:
                 products = []
-            return TextResponse(request.url, body=json.dumps({"products": products}).encode(), encoding="utf-8",
-                                request=request)
+            body = {"count": len(self.fusion), "limit": limit, "offset": offset, "products": products}
+            return TextResponse(request.url, body=json.dumps(body).encode(), encoding="utf-8", request=request)
         return TextResponse(request.url, status=404, body=b"not mocked", request=request)
 
     def _fastsimon(self, request, q):

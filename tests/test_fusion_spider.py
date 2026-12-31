@@ -5,7 +5,7 @@ from scrapy.exceptions import CloseSpider
 from scrapy.http import Request, TextResponse
 from scrapy.utils.test import get_crawler
 
-from tcg_tracker.spiders.fusion import COLLECTION, PAGE_SIZE, FusionSpider
+from tcg_tracker.spiders.fusion import API_URL, PAGE_SIZE, STORE_URL, FusionSpider
 
 SETTINGS = {"CONTACT_EMAIL": "test@example.com", "FUSION_MAX_PAGES": 100, "FUSION_COUNT_TOLERANCE": 0.01}
 
@@ -20,7 +20,7 @@ def json_response(request, body):
 
 
 def products(start, n):
-    return [{"id": i, "title": f"Card {i}"} for i in range(start, start + n)]
+    return [{"shopifyId": i, "title": f"Card {i}"} for i in range(start, start + n)]
 
 
 def run(request, response):
@@ -28,59 +28,59 @@ def run(request, response):
 
 
 def crawl(spider, total, available):
-    """Walk collection.json + every products.json page; `available` is how many products the feed lists."""
-    req = Request(f"{COLLECTION}.json", callback=spider.parse_collection)
-    out = run(req, json_response(req, {"collection": {"products_count": total}}))
+    """Walk BinderPOS POST pages; `available` is how many products the API actually yields."""
+    req = spider.page_request(0)
     got = []
-    while out:
-        req = next((o for o in out if isinstance(o, Request)), None)
-        if req is None:
-            break
-        p = req.cb_kwargs["page"]
-        start = (p - 1) * PAGE_SIZE
-        out = run(req, json_response(req, {"products": products(start, max(0, min(PAGE_SIZE, available - start)))}))
+    while req is not None:
+        offset = req.cb_kwargs["offset"]
+        page_items = products(offset, max(0, min(PAGE_SIZE, available - offset)))
+        out = run(req, json_response(req, {"count": total, "products": page_items}))
         got += [o for o in out if isinstance(o, dict)]
+        req = next((o for o in out if isinstance(o, Request)), None)
     return got
 
 
-def test_full_crawl_reads_until_an_empty_page(spider):
-    got = crawl(spider, total=13886, available=13848)  # the real gap: 0.27%
-    assert len(got) == 13848 and spider.pages == 57  # 56 with products + the empty page that ends it
+def test_request_posts_in_stock_alphabetical_binderpos_query(spider):
+    req = spider.page_request(500)
+    body = json.loads(req.body)
+    assert req.url == API_URL and req.method == "POST"
+    assert body["storeUrl"] == STORE_URL and body["game"] == "yugioh"
+    assert body["instockOnly"] is True and body["overallQuantityGreaterThan"] == 0
+    assert body["limit"] == PAGE_SIZE and body["offset"] == 500
+    assert body["sortTypes"] == [{"type": "title", "asc": True, "order": 1}]
+
+
+def test_full_crawl_reads_all_pages(spider):
+    got = crawl(spider, total=13467, available=13467)
+    assert len(got) == 13467 and spider.pages == 27
     assert spider.verdict("finished") is None
 
 
 def test_feed_stopping_early_fails_the_count_check(spider):
-    crawl(spider, total=13886, available=5000)
+    crawl(spider, total=13467, available=5000)
     assert "differs from data.total" in spider.verdict("finished")
 
 
-def test_missing_products_count_fails(spider):
-    req = Request(f"{COLLECTION}.json", callback=spider.parse_collection)
+def test_missing_count_fails(spider):
+    req = spider.page_request(0)
     with pytest.raises(CloseSpider):
         run(req, json_response(req, {"oops": {}}))
-    assert "products_count" in spider.verdict("failed")
+    assert "unexpected BinderPOS response" in spider.verdict("failed")
 
 
 def test_duplicates_are_skipped(spider):
-    spider.total = 3
-    req = spider.page_request(1)
-    out = run(req, json_response(req, {"products": products(0, 3) + products(0, 2)}))
+    req = spider.page_request(0)
+    out = run(req, json_response(req, {"count": 3, "products": products(0, 3) + products(0, 2)}))
     assert len([o for o in out if isinstance(o, dict)]) == 3
     assert spider.crawler.stats.get_value("fusion/duplicate_ids") == 2
 
 
 def test_page_cap(spider):
-    spider.total = 10 ** 6
-    req = spider.page_request(100)
+    spider.pages = 99
+    req = spider.page_request(99 * PAGE_SIZE)
     with pytest.raises(CloseSpider):
-        run(req, json_response(req, {"products": products(0, 250)}))
-
-
-def test_slow_patient_and_time_capped():
-    s = FusionSpider.custom_settings
-    assert s["DOWNLOAD_DELAY"] >= 15 and s["RETRY_TIMES"] >= 15  # ~15 min of honouring Retry-After: 60 per page
-    assert not s.get("ADAPTIVE_DELAY_ENABLED")
-    assert s["CLOSESPIDER_TIMEOUT"] <= 100 * 60  # ends before the scheduled task's 2-hour limit
+        run(req, json_response(req, {"count": 10 ** 6, "products": products(0, PAGE_SIZE)}))
+    assert "more than 100 pages" in spider.failure
 
 
 def test_adaptive_delay_speeds_up_on_success_and_backs_off_on_429():
