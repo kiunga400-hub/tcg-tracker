@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 
 import { PriceChart } from "@/components/price-chart";
@@ -12,6 +12,16 @@ import { cn } from "@/lib/utils";
 
 const editionLabel = (e: string | null) => e ?? "Edition not listed";
 const tabValue = (e: string | null) => e ?? "unknown";
+
+// Fusion lists every edition and condition on one product page, and the page's price on load belongs to another
+// variant. A Shopify cart permalink (/cart/<variant id>:1) adds exactly that variant and opens the cart, which shows its
+// own price. Only Fusion's offers get it; it adds the item to the shopper's cart, so it's a second button, not the link.
+function cartPermalink(store: string, url: string): string | null {
+  if (store !== "fusion") return null;
+  const u = new URL(url);
+  const variant = u.searchParams.get("variant");
+  return variant && /^\d+$/.test(variant) ? `${u.origin}/cart/${variant}:1` : null;
+}
 
 // Edition tabs -> price table for that edition, and a price history chart for one condition of it.
 export function CardOffers({ card, history }: { card: CardDetail; history: HistorySeries[] }) {
@@ -88,15 +98,29 @@ export function CardOffers({ card, history }: { card: CardDetail; history: Histo
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      <a
-                        href={o.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`View at ${o.store_name}`}
-                        className="inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap hover:bg-muted"
-                      >
-                        Visit <ExternalLink className="size-3" />
-                      </a>
+                      <div className="flex flex-col items-end gap-1.5 sm:flex-row sm:justify-end">
+                        <a
+                          href={o.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View at ${o.store_name}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap hover:bg-muted"
+                        >
+                          Visit <ExternalLink className="size-3" />
+                        </a>
+                        {o.in_stock && cartPermalink(o.store, o.url) && (
+                          <a
+                            href={cartPermalink(o.store, o.url) ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Add this ${o.edition ?? ""} ${o.condition ?? ""} copy to the ${o.store_name} cart`}
+                            title="Adds this exact edition and condition to your cart and shows its price there"
+                            className="inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs whitespace-nowrap hover:bg-muted"
+                          >
+                            Add to cart <ShoppingCart className="size-3" />
+                          </a>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
