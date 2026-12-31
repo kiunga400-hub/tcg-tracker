@@ -101,7 +101,7 @@ def test_card_page_has_offers_editions_and_store_links(client):
     eds = [o["edition"] for o in c["offers"]]
     assert eds == sorted(eds, key=["1st Edition", "Unlimited"].index)  # 1st Edition first
     trinity = next(o for o in c["offers"] if o["store"] == "trinity")
-    assert trinity["url"].startswith("https://trinityhobby.com/products/")
+    assert trinity["url"].startswith("https://trinityhobby.com/products/") and "?variant=" in trinity["url"]
     assert any(o["card_key"].startswith("LDK2-ENY10") for o in c["other_printings"])
 
 
