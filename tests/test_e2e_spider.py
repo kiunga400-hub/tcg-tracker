@@ -182,7 +182,7 @@ def test_both_stores_share_card_keys(tmp_path, test_db):
     assert stores == {"trinity", "401games"}
 
 
-# --- Fusion Gaming (Shopify products.json) -------------------------------------------------------------------------
+# --- Fusion Gaming (BinderPOS products/forStore) -------------------------------------------------------------------
 
 @needs_db
 def test_fusion_full_crawl_and_truncated_feed(tmp_path, test_db):
@@ -192,7 +192,7 @@ def test_fusion_full_crawl_and_truncated_feed(tmp_path, test_db):
     status, seen, alerts = query("SELECT status, items_seen, alerts FROM scrape_runs")[0]
     assert (status, seen, alerts) == ("ok", 13848, [])
     assert query("SELECT count(*) FROM listings WHERE card_key IS NULL")[0][0] == 11
-    assert sum("products.json" in u for u in urls) == 57  # 56 pages with products + the empty one that ends it
+    assert sum("portal.binderpos.com/external/shopify/products/forStore" in u for u in urls) == -(-13848 // 500)
 
     bad = tmp_path / "bad"
     bad.mkdir()

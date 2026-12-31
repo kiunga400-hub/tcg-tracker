@@ -72,9 +72,10 @@ GAMES401_PAGE_ATTEMPTS = 3        # re-ask a page whose total disagrees with pag
 GAMES401_COUNT_TOLERANCE = 0.02     # index drift skips ~0.7% per crawl; misses_to_confirm = 2 guards stock
 GAMES401_MAX_PASSES = 2            # a crawl that ends short pages through once more (union of both passes)
 
-# Fusion Gaming (Shopify products.json; no API key)
-FUSION_MAX_PAGES = 100            # 56 pages of 250 on 2026-10-26
-FUSION_COUNT_TOLERANCE = 0.01     # products_count includes ~0.3% the feed doesn't list
+# Fusion Gaming (BinderPOS products/forStore API; off-domain, avoids Shopify 429s)
+FUSION_STORE_URL = "fusiongamingonline.myshopify.com"
+FUSION_MAX_PAGES = 100            # 27 pages of 500 on 2026-12-31
+FUSION_COUNT_TOLERANCE = 0.01     # 1% drift allowance (0% diff on 2026-12-31 BinderPOS crawl)
 
 # Hobbiesville (StorePass search API; off-domain, avoids Shopify 429s)
 HOBBIESVILLE_STOREPASS_CONFIG = {"store_id": "cGCfZUZiX0", "collection_id": "281097830422",
