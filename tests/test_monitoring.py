@@ -72,6 +72,16 @@ def test_download_exceptions_count_as_http_errors():
     assert http_error_rate(stats) == (2 / 12, 2, 12)
 
 
+def test_robots_txt_404_is_not_counted_as_http_error():
+    stats = {
+        "downloader/response_status_count/200": 11,
+        "downloader/response_status_count/404": 1,
+        "robotstxt/response_status_count/404": 1,
+    }
+    assert http_error_rate(stats) == (0.0, 0, 12)
+    assert evaluate(run(), PREV, stats, T) == []
+
+
 @pytest.mark.parametrize("stats,check", [
     ({"tcg/parse_exceptions": 3}, "parser_crash"),
     ({"trinity/api_key_source": "fallback"}, "api_key_fallback"),

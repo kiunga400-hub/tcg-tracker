@@ -77,6 +77,11 @@ FUSION_STORE_URL = "fusiongamingonline.myshopify.com"
 FUSION_MAX_PAGES = 100            # 27 pages of 500 on 2026-12-31
 FUSION_COUNT_TOLERANCE = 0.01     # 1% drift allowance (0% diff on 2026-12-31 BinderPOS crawl)
 
+# Fantasy Forged (BinderPOS products/forStore API; off-domain, avoids Shopify 429s)
+FANTASYFORGED_STORE_URL = "fantasy-forged.myshopify.com"
+FANTASYFORGED_MAX_PAGES = 60         # 11 pages of 500 on 2026-12-31
+FANTASYFORGED_COUNT_TOLERANCE = 0.01  # 1% drift allowance (0% diff on 2026-12-31 BinderPOS crawl)
+
 # Hobbiesville (StorePass search API; off-domain, avoids Shopify 429s)
 HOBBIESVILLE_STOREPASS_CONFIG = {"store_id": "cGCfZUZiX0", "collection_id": "281097830422",
                                  "location_id": "35200073750"}

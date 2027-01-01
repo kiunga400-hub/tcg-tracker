@@ -71,10 +71,17 @@ class FieldStats:
 
 
 def http_error_rate(stats: dict) -> tuple[float, int, int]:
-    """(rate, errors, attempts) over all downloads: non-2xx/3xx responses plus exceptions (timeouts, DNS...)."""
+    """(rate, errors, attempts) over all downloads: non-2xx/3xx responses plus exceptions (timeouts, DNS...).
+
+    A 404 on /robots.txt is normal (RFC 9309: no crawl restrictions), so exclude `robotstxt/response_status_count/404`
+    from error counts rather than alerting on small crawls against API hosts without a robots.txt file.
+    """
     prefix = "downloader/response_status_count/"
     responses = {int(k[len(prefix):]): v for k, v in stats.items() if k.startswith(prefix)}
-    errors = sum(v for code, v in responses.items() if code >= 400) + stats.get("downloader/exception_count", 0)
+    robots_404 = stats.get("robotstxt/response_status_count/404", 0)
+    errors = max(0, sum(v for code, v in responses.items() if code >= 400) - robots_404) + stats.get(
+        "downloader/exception_count", 0
+    )
     attempts = sum(responses.values()) + stats.get("downloader/exception_count", 0)
     return (errors / attempts if attempts else 0.0), errors, attempts
 

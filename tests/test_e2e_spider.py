@@ -213,3 +213,16 @@ def test_three_stores_line_up(tmp_path, test_db):
                             WHERE l.card_key IS NOT NULL GROUP BY l.card_key HAVING count(DISTINCT s.slug) = 3) x""")
     assert at_all_three[0][0] == 3723
     assert {r[0] for r in query("SELECT DISTINCT store FROM current_best_prices")} == {"trinity", "401games", "fusion"}
+
+
+@needs_db
+def test_fantasyforged_full_crawl(tmp_path, test_db):
+    code, log, urls = crawl(tmp_path, database_url=test_db, spider="fantasyforged",
+                            extra=("-s", "DOWNLOAD_DELAY=0"))
+    assert code == 0, log[-2000:]
+    status, seen, alerts = query("SELECT status, items_seen, alerts FROM scrape_runs")[0]
+    assert (status, seen, alerts) == ("ok", 13848, [])
+    assert sum("portal.binderpos.com/external/shopify/products/forStore" in u for u in urls) == -(-13848 // 500)
+    assert query("SELECT slug, name, base_url FROM stores") == [
+        ("fantasyforged", "Fantasy Forged", "https://www.fantasyforged.ca")
+    ]
