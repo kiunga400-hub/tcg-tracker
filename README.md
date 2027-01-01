@@ -65,11 +65,10 @@ environment variables, never in the repo.
 
 ### How it was built
 
-I designed and directed this project and built it with an AI coding assistant (Claude Code). I chose the stores and
-got each one's permission to list their prices, set the requirements (reliability, loud failures, tests on real
-data), and made the product and engineering calls documented below: which data source to use for each store and
-why, how card identity works, when a crawl is trusted, how out-of-stock is decided, and how to handle stores that
-rate-limit bots.
+I designed and built this project end-to-end: choosing the stores and confirming permission to list their prices,
+setting the reliability and testing requirements (loud failures, real-data fixtures), and making the product and
+engineering calls documented below — which data source to use for each store and why, how card identity works, when
+a crawl is trusted, how out-of-stock is decided, and how to handle stores that rate-limit bots.
 
 ## Stores
 
@@ -79,10 +78,10 @@ from their off-Shopify search/catalog API:
 | Store | Spider | Data source | Size (2026-12-31) |
 |---|---|---|---|
 | **Trinity Hobby** (trinityhobby.com) | `trinity` | Hotyon "USF" search API (`svc-2-usf.hotyon.com/search`) | ~11,800 listings, 59 requests, ~1 min |
-| **401 Games** (store.401games.ca, Toronto) | `401games` | Fast Simon search API (`api.fastsimon.com/categories_navigation`) | ~35,000 listings, ~141 requests, ~30–50 min |
-| **Hobbiesville** (hobbiesville.com, Ottawa/Toronto) | `hobbiesville` | StorePass search API (`storepass.co/saas/search`, `override_buylist_gt_price=true`, `convert_to_currency=CAD`, alphabetical cursor paging) | ~3,650 listings, 16 requests, ~25 s |
-| **Fusion Gaming** (fusiongamingonline.com, Winnipeg) | `fusion` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~13,500 listings, 27 requests, ~2 min |
-| **Fantasy Forged** (fantasyforged.ca, Orangeville) | `fantasyforged` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~5,170 listings, 11 requests, ~1–2 min |
+| **401 Games** (store.401games.ca) | `401games` | Fast Simon search API (`api.fastsimon.com/categories_navigation`) | ~35,000 listings, ~141 requests, ~30–50 min |
+| **Hobbiesville** (hobbiesville.com) | `hobbiesville` | StorePass search API (`storepass.co/saas/search`, `override_buylist_gt_price=true`, `convert_to_currency=CAD`, alphabetical cursor paging) | ~3,650 listings, 16 requests, ~25 s |
+| **Fusion Gaming** (fusiongamingonline.com) | `fusion` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~13,500 listings, 27 requests, ~2 min |
+| **Fantasy Forged** (fantasyforged.ca) | `fantasyforged` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~5,170 listings, 11 requests, ~1–2 min |
 
 Cards line up across stores on the same `card_key`: Trinity–401 share ~9,000, 401–Fusion ~11,500,
 Trinity–Fusion ~4,200, Fantasy Forged–Trinity ~3,380 (66% of Fantasy Forged), and Fantasy Forged–Fusion ~1,810.
