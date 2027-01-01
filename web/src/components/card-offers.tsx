@@ -122,6 +122,7 @@ export function CardOffers({ card, history }: { card: CardDetail; history: Histo
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
+                  <th className="px-3 py-2 font-medium">Store</th>
                   <th className="px-3 py-2 font-medium">Condition</th>
                   <th className="px-3 py-2 text-right font-medium">Price</th>
                   <th className="w-0 px-3 py-2">
@@ -131,7 +132,8 @@ export function CardOffers({ card, history }: { card: CardDetail; history: Histo
               </thead>
               <tbody>
                 {fusionAll.map((o, i) => (
-                  <tr key={i} className={cn("border-t", !o.in_stock && "text-muted-foreground")}>
+                  <tr key={i} className="border-t">
+                    <td className="px-3 py-2.5 font-medium">{o.store_name}</td>
                     <td className="px-3 py-2.5">
                       <div>{CONDITION_NAMES[o.condition ?? ""] ?? o.condition ?? "Unknown"}</div>
                       <div className="text-xs text-muted-foreground">{editionLabel(o.edition)}</div>
