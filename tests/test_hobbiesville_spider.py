@@ -27,6 +27,7 @@ def test_crawls_storepass_count_then_pages_in_cad():
     q = {k: v[0] for k, v in parse_qs(urlparse(count_req.url).query).items()}
     assert count_req.url.startswith(API_URL)
     assert q["with_count"] == "true" and q["in_stock"] == "true" and q["convert_to_currency"] == "CAD"
+    assert q["override_buylist_gt_price"] == "true"
     assert "name" in q["fields"].split(",")
 
     page1 = respond(count_req, {"count": 1627, "pages": 7, "products": []})[0]

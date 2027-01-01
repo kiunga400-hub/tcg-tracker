@@ -33,8 +33,8 @@ class HobbiesvilleSpider(scrapy.Spider):
     name = "hobbiesville"
     store = STORE
     adapter = staticmethod(adapter_hobbiesville.parse_item)
-    # Off-domain StorePass API (~8 requests total for the whole catalogue; 300 req/60s limit).
-    custom_settings = {"DOWNLOAD_DELAY": 0.5, "AUTOTHROTTLE_START_DELAY": 0.5, "AUTOTHROTTLE_MAX_DELAY": 30,
+    # Off-domain StorePass API (~16 requests total for the whole catalogue; 1 s pacing avoids burst 429s).
+    custom_settings = {"DOWNLOAD_DELAY": 1.0, "AUTOTHROTTLE_START_DELAY": 1.0, "AUTOTHROTTLE_MAX_DELAY": 30,
                        "RETRY_TIMES": 5}
 
     def __init__(self, *args, **kwargs):
@@ -59,6 +59,9 @@ class HobbiesvilleSpider(scrapy.Spider):
         return {
             "store_id": str(cfg["store_id"]),
             "mongo": "true",
+            # Matches hobbiesville.com's StorePass widget: without this flag, StorePass suppresses in-stock cards
+            # whose buylist price >= retail price (~2,034 of 3,649 singles on 2026-12-31).
+            "override_buylist_gt_price": "true",
             "product_line": "All",
             "shopify_collection_id": str(cfg["collection_id"]),
             "location_id": str(cfg["location_id"]),
