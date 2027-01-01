@@ -15,22 +15,22 @@ Built by [kiunga400-hub](https://github.com/kiunga400-hub).
 
 ### Highlights
 
-- **~50,000 live listings from three stores**, matched into one catalogue: ~2,760 cards are sold at both
-  401 Games and Hobbiesville, ~9,000 at both Trinity and 401.
-- **Every store's data, read from the source each store already uses.** Two stores serve their catalogue from a
-  search provider's API (Hotyon, Fast Simon); the third uses Shopify's product feed. No HTML scraping and no
-  headless browsers.
+- **~69,000 live listings from five Canadian stores**, matched into one catalogue: Trinity Hobby, 401 Games,
+  Hobbiesville, Fusion Gaming, and Fantasy Forged.
+- **Every store's data, read from the off-Shopify API each store already uses:** Hotyon USF (Trinity), Fast Simon
+  (401 Games), StorePass (Hobbiesville), and BinderPOS (Fusion Gaming and Fantasy Forged). No Shopify `products.json`
+  rate-limit issues, no HTML scraping, and no headless browsers.
 - **Shared card identity** (`CODE|rarity|art`): titles like `Ash Blossom & Joyous Spring [RA05-EN091] Ultra Rare`,
   `Ash Blossom - RA05-EN091 - Ultra Rare - 1st Edition` and tag-only data all resolve to the same card. Anything
   that can't be identified is quarantined, never guessed.
 - **Trustworthy stock data:** stores hide sold-out cards, so "out of stock" is inferred from absence, but only from
   a crawl that passed completeness checks. A partial or suspicious crawl changes nothing.
 - **Monitored like production:** every run is checked (item counts, parse-problem rate, field null-rate jumps,
-  HTTP errors) and failures go to Discord, one channel per store.
-- **Tested on real data:** 216 tests, including adapter tests on saved full crawls of each store and end-to-end
+  HTTP errors) and failures go to Discord, one channel per store, while `check-run` fails the Actions job visibly.
+- **Tested on real data:** 235 tests, including adapter tests on saved full crawls of each store and end-to-end
   `scrapy crawl` runs against a mock site. CI on Python 3.12 and 3.14 with Postgres 16.
-- **Polite and permitted:** each store gave permission to be listed; robots.txt obeyed, one request at a time,
-  `Retry-After` honoured, a contact address in the User-Agent. Rate limits are respected, never worked around.
+- **Polite and permitted:** robots.txt obeyed, one request at a time, `Retry-After` honoured, a contact address in
+  the User-Agent. Rate limits are respected, never worked around.
 
 **Stack:** Python, Scrapy, PostgreSQL, FastAPI · Next.js 16, React, Tailwind CSS, shadcn/ui, Recharts · GitHub Actions.
 
@@ -42,7 +42,7 @@ flowchart LR
         C["crawl.yml<br/>07:15 & 19:15"]
         F["freshness.yml<br/>12:30"]
     end
-    S["Store catalogues<br/>Hotyon · Fast Simon · Shopify"] --> C
+    S["Store catalogues<br/>Hotyon · Fast Simon · StorePass · BinderPOS"] --> C
     C -->|"verified runs"| DB[("Neon Postgres")]
     F --> DB
     C -. "alerts" .-> D["Discord"]
@@ -73,18 +73,20 @@ rate-limit bots.
 
 ## Stores
 
-Prices in CAD, in-stock Yu-Gi-Oh! singles only:
+Prices in CAD, in-stock Yu-Gi-Oh! singles only. All five stores are scheduled twice a day and pull JSON directly
+from their off-Shopify search/catalog API:
 
-| Store | Spider | Data source | Size (2026-10-26) |
+| Store | Spider | Data source | Size (2026-12-31) |
 |---|---|---|---|
-| **Trinity Hobby** (trinityhobby.com) | `trinity` | Hotyon "USF" search API | ~11,800 listings, 59 requests |
-| **401 Games** (store.401games.ca, Toronto) | `401games` | Fast Simon search API | ~35,000 listings, 141 requests |
-| **Hobbiesville** (hobbiesville.com, Ottawa/Toronto) | `hobbiesville` | Shopify `products.json` | ~4,200 listings, 18 requests, ~2 minutes at 5 s pacing |
-| **Fusion Gaming** (fusiongamingonline.com) | `fusion` | Shopify `products.json` | ~13,800 listings, 58 requests. **Not scheduled**: Shopify answered it with 429 at every pace we tried; the spider stays for manual runs |
+| **Trinity Hobby** (trinityhobby.com) | `trinity` | Hotyon "USF" search API (`svc-2-usf.hotyon.com/search`) | ~11,800 listings, 59 requests, ~1 min |
+| **401 Games** (store.401games.ca, Toronto) | `401games` | Fast Simon search API (`api.fastsimon.com/categories_navigation`) | ~35,000 listings, ~141 requests, ~30–50 min |
+| **Hobbiesville** (hobbiesville.com, Ottawa/Toronto) | `hobbiesville` | StorePass search API (`storepass.co/saas/search`, `override_buylist_gt_price=true`, `convert_to_currency=CAD`, alphabetical cursor paging) | ~3,650 listings, 16 requests, ~25 s |
+| **Fusion Gaming** (fusiongamingonline.com, Winnipeg) | `fusion` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~13,500 listings, 27 requests, ~2 min |
+| **Fantasy Forged** (fantasyforged.ca, Orangeville) | `fantasyforged` | BinderPOS API (`portal.binderpos.com/external/shopify/products/forStore`) | ~5,170 listings, 11 requests, ~1–2 min |
 
 Cards line up across stores on the same `card_key`: Trinity–401 share ~9,000, 401–Fusion ~11,500,
-Trinity–Fusion ~4,200, and ~3,700 cards are at all three. Hobbiesville shares ~2,760 in-stock cards with 401 and
-~1,830 with Trinity; ~1,380 are at all three scheduled stores (Trinity, 401, Hobbiesville).
+Trinity–Fusion ~4,200, Fantasy Forged–Trinity ~3,380 (66% of Fantasy Forged), and Fantasy Forged–Fusion ~1,810.
+Store offer links include `?variant=<variant_id>` so clicking through pre-selects the exact edition and condition.
 
 ## Website
 
@@ -156,7 +158,8 @@ Then open http://localhost:8000/docs to try every endpoint in the browser:
 | `GET /images/{card_key}` | the card's image: downloaded once from the store's CDN, then served from `.cache/images` |
 
 Search ignores punctuation ("maxx c" finds `Maxx "C"`). The website's origin must be listed in `API_CORS_ORIGINS`
-(default `http://localhost:3000`). Images are only fetched from Shopify's CDN, at 480 px width, with a 5 MB cap.
+(default `http://localhost:3000`). Images are only fetched from allowlisted store CDNs (`cdn.shopify.com` resized to
+480 px, `images.binderpos.com`, and `product-images.tcgplayer.com`), skipping generic placeholders, with a 5 MB cap.
 
 ### Running on one PC instead (optional)
 
@@ -167,6 +170,7 @@ is what a local scheduler runs:
 |---|---|
 | `scheduled.py crawl` | starts the local Postgres if needed, applies migrations, crawls every store, then backs up the database |
 | `scheduled.py check-freshness` | alerts if a store has had no good crawl for `FRESHNESS_MAX_HOURS` (26) |
+| `scheduled.py check-run --store <slug>` | exits non-zero if a store's latest run recorded `failed` or `suspect` (used by `crawl.yml`) |
 | `scheduled.py test-alert` | sends a test message to the configured alert channels |
 
 On Windows, register the jobs once (you run this yourself; it creates tasks in a "tcg-tracker" Task Scheduler
@@ -206,7 +210,7 @@ job-level alerts (backup, freshness, crashes) keep using `ALERT_DISCORD_WEBHOOK_
 ```
  store collection page ──(only when needed)──► API key / config (cached in store_config)
                                                    │
- store's search API ◄── pages of 200–250 ─────────┘     (Hotyon USF for Trinity, Fast Simon for 401 Games)
+ store's search API ◄── pages of 200–500 ─────────┘     (Hotyon USF, Fast Simon, StorePass, BinderPOS)
           │
           ▼
  tcg_tracker/spiders/<store>.py   paging, completeness checks, run verdict
@@ -224,11 +228,12 @@ job-level alerts (backup, freshness, crashes) keep using `ALERT_DISCORD_WEBHOOK_
 | Path | What it does |
 |---|---|
 | `tcg_tracker/spiders/trinity.py`, `games401.py` | Get the API config (cached), page the API to the end, decide if the crawl is complete |
+| `tcg_tracker/spiders/hobbiesville.py` | StorePass alphabetical cursor crawl (`override_buylist_gt_price=true`, `convert_to_currency=CAD`) |
+| `tcg_tracker/spiders/fusion.py`, `fantasyforged.py` | BinderPOS `products/forStore` alphabetical offset crawl; Fantasy Forged subclasses `FusionSpider` |
 | `parser.py` | Shared card identity (`CardRec`, `VariantRec`, `make_card_key`, art labels, grading) and Trinity's adapter |
 | `adapter_401.py` | 401 Games' adapter: one Fast Simon item -> `CardRec` using the shared rules |
-| `adapter_fusion.py` | Fusion Gaming's adapter: reshapes a Shopify product and reuses Trinity's parser (same BinderPOS conventions) |
-| `adapter_hobbiesville.py` | Hobbiesville's adapter: card number, rarity, edition and set from structured `Key:Value` tags |
-| `tcg_tracker/spiders/fusion.py`, `hobbiesville.py` | Shopify `products.json` crawl; Hobbiesville subclasses Fusion's spider with its own URL and settings |
+| `adapter_fusion.py` | BinderPOS adapter (used by Fusion Gaming and Fantasy Forged): reshapes a BinderPOS/Shopify item and reuses `parser.py` |
+| `adapter_hobbiesville.py` | Hobbiesville's adapter: card number, rarity, edition, set, and stock from StorePass (or Shopify) items |
 | `api/` | Read-only FastAPI service the website uses (search, cards, history, sets, deals, stores, images) |
 | `web/` | Next.js website |
 | `.github/workflows/` | `ci.yml` (ruff + pytest), `crawl.yml` and `freshness.yml` (the cloud schedule) |
@@ -337,7 +342,7 @@ Alerts always go to the log and to `scrape_runs.alerts`. Set `ALERT_DISCORD_WEBH
 ## Tests
 
 ```bash
-pytest                    # 216 tests, about 11 minutes (end-to-end crawls of three stores)
+pytest                    # 235 tests, about 8–10 minutes (end-to-end crawls against mock site + Postgres)
 ruff check .
 ```
 
@@ -355,7 +360,9 @@ ruff check .
 Get the store's permission first: each store is also a commitment to keep its scraper working.
 
 401 Games was added this way; `adapter_401.py` and `tcg_tracker/spiders/games401.py` are the template. For another
-Shopify store whose collection is under 25,000 products, subclass `FusionSpider` like `hobbiesville.py` does.
+BinderPOS store, subclass `FusionSpider` like `fantasyforged.py` does (just set `store`, `store_url`, and
+`setting_prefix`). For another StorePass store, mirror `hobbiesville.py` (making sure `override_buylist_gt_price=true`
+and `sort=Alphabetical: A-Z` are set).
 
 1. **Permission and rules.** Shopify stores' terms forbid scraping without written permission: have it first. Then
    check robots.txt and `agents.md`. See `docs/second-store-research.md` for how candidates were compared.
@@ -370,7 +377,8 @@ Shopify store whose collection is under 25,000 products, subclass `FusionSpider`
    so monitoring alerts on fallbacks.
 6. **Tests:** adapter tests on real items, spider tests, and the mock site + end-to-end tests in
    `tests/mock_site.py` / `tests/test_e2e_spider.py`.
-7. **Schedule it:** add the spider name to `SPIDERS` in `scripts/scheduled.py`.
+7. **Schedule it:** add the spider name to `SPIDERS` in `scripts/scheduled.py`, the matrix in
+   `.github/workflows/crawl.yml`, and `STORE_STYLE` in `web/src/components/price-chart.tsx`.
 
 ## Known limitations
 
@@ -379,19 +387,19 @@ Shopify store whose collection is under 25,000 products, subclass `FusionSpider`
   LP or MP, so best prices never compare it with those.
 - **Edition unknown for some 401 products** (~1,560 listings, e.g. Dark Beginning / Dark Revelation, whose titles
   print no edition). They keep their card key but don't line up with another store's edition-specific offers.
-- **Fusion Gaming has no set names** (`set_name` NULL): the set is one of ~680 mixed tags and isn't guessed; the
-  set code in the card number identifies it. Its products.json `products_count` includes ~0.3% the feed doesn't
-  list, so its count tolerance is 1%. Like 401, no stock counts (`available` only).
-- **Shopify rate-limits bots by network, across stores.** On 2026-10-26 an evening of Fusion retries got the home
-  connection 429'd at Hobbiesville too, while a crawl from another network got straight through. Keep Shopify
-  traffic small (Fusion is off the schedule); the legitimate way past the limit is a Shopify crawler access key from
-  the store owner, not disguised or rotated traffic.
-- **Hobbiesville lists sold-out products** (69 with every condition unavailable): they're stored out of stock. Old
-  codes like `MRL-E130` (no two-letter language) are quarantined, as everywhere.
-- **Duel Terminal wording differs between stores**: Fusion's "(Duel Terminal) ... Parallel Rare" (40 cards) doesn't
-  say which Duel Terminal rarity it is, so it doesn't match Trinity's "Duel Terminal Technology Ultra Rare" etc.
-- **A 401 crawl takes ~25 minutes** (Fast Simon answers slowly, 5–15 s per page at times); Trinity takes ~1 minute.
-  The scheduled job crawls all stores at the same time (one process each), so a run takes as long as the slowest.
+- **Fusion Gaming's storefront theme price-display quirk:** Opening a Fusion Gaming link with `?variant=<id>`
+  pre-selects the right condition/edition in Fusion's dropdown and adds that variant to cart, though Fusion's Liquid
+  template initially shows the first available variant's price until toggled. (Fantasy Forged's theme displays the
+  selected variant's price immediately on load.)
+- **Shopify rate-limits bots by network, across stores.** All five scheduled stores therefore use their off-Shopify
+  search/catalog APIs (Hotyon USF, Fast Simon, StorePass, BinderPOS) rather than Shopify's `products.json`.
+- **Old non-standard card codes** like `MRL-E130` (no two-letter language) and promo tokens (`EFC1-ENTKN`) are
+  quarantined rather than guessed, across all stores.
+- **Duel Terminal wording differs between stores**: BinderPOS's "(Duel Terminal) ... Parallel Rare" doesn't say
+  which Duel Terminal rarity it is, so it doesn't match Trinity's "Duel Terminal Technology Ultra Rare" etc.
+- **A 401 crawl takes ~30–50 minutes** (Fast Simon answers slowly, 5–15 s per page at times); Trinity takes ~1 minute,
+  Hobbiesville ~25 s, Fantasy Forged ~1–2 min, and Fusion Gaming ~2 min. The scheduled workflow runs all five stores
+  in parallel, so a crawl finishes in the time of the slowest store.
 - **History is per run.** Changes between two crawls are seen as one change; sell-outs and restocks between runs are
   invisible.
 - **Stock is inferred from absence.** The API hides out-of-stock cards, so "out of stock" means "missing from a
