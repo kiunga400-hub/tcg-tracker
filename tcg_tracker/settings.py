@@ -85,7 +85,7 @@ FANTASYFORGED_COUNT_TOLERANCE = 0.01  # 1% drift allowance (0% diff on 2026-12-3
 # Hobbiesville (StorePass search API; off-domain, avoids Shopify 429s)
 HOBBIESVILLE_STOREPASS_CONFIG = {"store_id": "cGCfZUZiX0", "collection_id": "281097830422",
                                  "location_id": "35200073750"}
-HOBBIESVILLE_MAX_PAGES = 60          # 7 pages of 250 on 2026-12-31
+HOBBIESVILLE_MAX_PAGES = 60          # 15 pages of 250 on 2026-12-31 (3,649 in-stock singles)
 HOBBIESVILLE_COUNT_TOLERANCE = 0.01  # 1% drift allowance (0% diff on 2026-12-31 StorePass crawl)
 
 TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
