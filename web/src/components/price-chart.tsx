@@ -13,6 +13,7 @@ const STORE_STYLE: Record<string, { label: string; color: string }> = {
   "401games": { label: "401 Games", color: "oklch(0.70 0.17 50)" },
   hobbiesville: { label: "Hobbiesville", color: "oklch(0.65 0.15 165)" },
   fusion: { label: "Fusion Gaming", color: "oklch(0.63 0.22 350)" },
+  fantasyforged: { label: "Fantasy Forged", color: "oklch(0.68 0.18 295)" },
 };
 const DAY = 86_400_000;
 const fmtDate = (t: number) => new Date(t).toLocaleDateString("en-CA", { month: "short", day: "numeric" });

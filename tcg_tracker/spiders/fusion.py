@@ -29,6 +29,8 @@ HEADERS = {"Content-Type": "application/json; charset=utf-8"}
 class FusionSpider(scrapy.Spider):
     name = "fusion"
     store = STORE
+    store_url = STORE_URL
+    setting_prefix = "FUSION"
     adapter = staticmethod(adapter_fusion.parse_item)
     # Off-domain BinderPOS API (~27 requests total, ~1.5 min).
     custom_settings = {"DOWNLOAD_DELAY": 0.5, "AUTOTHROTTLE_START_DELAY": 0.5, "AUTOTHROTTLE_MAX_DELAY": 30,
@@ -52,7 +54,7 @@ class FusionSpider(scrapy.Spider):
 
     def page_request(self, offset: int) -> scrapy.Request:
         payload = {
-            "storeUrl": self._settings.get("FUSION_STORE_URL", STORE_URL),
+            "storeUrl": self._settings.get(f"{self.setting_prefix}_STORE_URL", self.store_url),
             "game": "yugioh",
             "strict": False,
             "sortTypes": [{"type": "title", "asc": True, "order": 1}],
@@ -97,7 +99,7 @@ class FusionSpider(scrapy.Spider):
 
         if not products or offset + len(products) >= total:
             return
-        max_pages = self._settings.getint("FUSION_MAX_PAGES", 100)
+        max_pages = self._settings.getint(f"{self.setting_prefix}_MAX_PAGES", 100)
         if self.pages >= max_pages:
             self._fail(f"more than {self.pages} pages: the collection grew past what the spider expects")
         yield self.page_request(offset + PAGE_SIZE)
@@ -116,5 +118,5 @@ class FusionSpider(scrapy.Spider):
             return self.failure
         if close_reason != "finished":
             return f"spider closed early: {close_reason}"
-        tolerance = self._settings.getfloat("FUSION_COUNT_TOLERANCE", 0.01)
+        tolerance = self._settings.getfloat(f"{self.setting_prefix}_COUNT_TOLERANCE", 0.01)
         return count_problem(len(self.seen_ids), self.total, tolerance)
